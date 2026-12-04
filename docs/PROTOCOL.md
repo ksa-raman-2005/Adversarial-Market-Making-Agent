@@ -15,6 +15,25 @@ TournamentAdapter trivial to swap in.
 - **Order Types**: `LIMIT`, `MARKET`, `IOC`, `POST_ONLY` (rejected if it would immediately cross the opposite touch).
 - **Cancel Semantics**: Unknown or unauthorized `order_id` cancels are safe no-ops (`None`); `cancel_all(trader_id)` cancels only that trader's open orders.
 
+## TournamentAdapter Assumptions (M4 Stub)
+Because the coordinator protocol has not arrived yet, `TournamentAdapter` in
+`src/mm/adapter/tournament.py` is intentionally kept as a documented stub raising
+`NotImplementedError` rather than guessing wire formats. The `ExchangeAdapter` interface
+(`src/mm/adapter/interface.py`) makes the following explicit assumptions:
+1. **Quote Safety Boundary**: Every quote reaches the adapter strictly as `ApprovedQuotes`
+   produced by `RiskGate.filter(...)` (integer ticks, integer lots, non-crossed, inventory-capped).
+2. **Session Lifecycle**: An episode begins with `reset()`, iterates `apply_quotes(quotes)` per
+   decision tick/event until `state.done` is true, and supports emergency `cancel_all()`.
+3. **Cancel-Replace Semantics**: `cancel_all=True` cancels prior resting quotes for `trader_id`
+   before resting the new two-sided `(bid, ask)` quotes (atomic or sequential cancel-then-submit).
+4. **Market Data & Fill Feed**: Each update supplies an L2 `BookSnapshot` (`best_bid`, `best_ask`,
+   top depth levels), recent public trade `Fill`s (for causal VPIN/OFI), and `own_fills`
+   (for post-fill markout and ledger tracking), plus `halted` status.
+5. **Account Sync**: The venue or local shadow ledger reports signed integer `position`, `cash`,
+   `mark_price`, `equity`, and open resting order exposure.
+6. **Tick/Lot & Post-Only Support**: Assumed integer `tick_size` / `lot_size` and `POST_ONLY`
+   (or `LIMIT` fallback if the live exchange omits post-only flags).
+
 Questions sent to coordinator:
 - Message format and transport for quotes, fills, market data (REST / WebSocket / gym-style)?
 - Tick size, lot size, price/size limits, order types, cancel semantics?

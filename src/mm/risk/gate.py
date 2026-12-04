@@ -165,7 +165,9 @@ class RiskGate:
                 reasons.append("stp_clamp_ask")
 
         # 5. Guarantee quotes are never crossed: bid_price < ask_price.
-        min_gap = max(self.cfg.tick_size, self.cfg.min_spread_ticks)
+        tick = self.cfg.tick_size
+        raw_gap = max(tick, self.cfg.min_spread_ticks)
+        min_gap = ((raw_gap + tick - 1) // tick) * tick
         if bid_p is not None and ask_p is not None and bid_p + min_gap > ask_p:
             reasons.append("uncross_quotes")
             if proposal.post_only and snapshot.best_bid is not None and snapshot.best_ask is not None:
@@ -201,9 +203,10 @@ class RiskGate:
         if price is None or not math.isfinite(price):
             return None
         tick = self.cfg.tick_size
+        min_valid = ((self.cfg.min_price_ticks + tick - 1) // tick) * tick
         rounded = int(math.ceil(price / tick)) * tick
-        if rounded < self.cfg.min_price_ticks:
-            return self.cfg.min_price_ticks
+        if rounded < min_valid:
+            return min_valid
         return rounded
 
     def _round_qty(self, qty: float) -> int:
