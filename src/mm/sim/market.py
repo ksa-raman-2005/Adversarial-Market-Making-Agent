@@ -93,6 +93,25 @@ class MarketSimulator:
         idx = min(self.step_idx, len(self._fundamental_path) - 1)
         return float(self._fundamental_path[idx])
 
+    def pending_exposure(self, trader_id: str | None = None) -> tuple[int, int]:
+        """Return worst-case (bid_qty, ask_qty) across resting and in-flight orders."""
+        tid = trader_id or self.mm_trader_id
+        bid_exp = 0
+        ask_exp = 0
+        for order in self.engine.book.get_trader_orders(tid):
+            if order.side is Side.BUY:
+                bid_exp += order.remaining_qty
+            else:
+                ask_exp += order.remaining_qty
+        for _, acts in self._pending_mm_actions:
+            for act in acts:
+                if act.trader_id == tid and act.kind == "SUBMIT":
+                    if act.side is Side.BUY:
+                        bid_exp += act.qty
+                    elif act.side is Side.SELL:
+                        ask_exp += act.qty
+        return bid_exp, ask_exp
+
     def set_halted(self, halted: bool) -> None:
         """Toggle trading halt state (used for halt/resume resilience tests)."""
         self.halted = halted

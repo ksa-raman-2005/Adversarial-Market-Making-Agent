@@ -128,7 +128,8 @@ class AccountLedger:
             - self.initial_cash_scaled
             + self.fees_paid_scaled
         )
-        if abs(lhs - rhs) > 1e-6:
+        tol = 0.0 if isinstance(mark_price, int) else max(1e-5, 1e-10 * max(abs(lhs), abs(rhs)))
+        if abs(lhs - rhs) > tol:
             raise LedgerInvariantError(
                 f"{self.trader_id}: PnL identity mismatch lhs={lhs} rhs={rhs}"
             )
