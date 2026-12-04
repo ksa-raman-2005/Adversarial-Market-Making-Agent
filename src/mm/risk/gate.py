@@ -190,8 +190,12 @@ class RiskGate:
         min_gap = ((raw_gap + tick - 1) // tick) * tick
         if bid_p is not None and ask_p is not None and bid_p + min_gap > ask_p:
             reasons.append("uncross_quotes")
-            if proposal.post_only and snapshot.best_bid is not None and snapshot.best_ask is not None:
-                # Prefer suppressing the less-urgent side if clamping against tight touch created a cross.
+            if (
+                proposal.post_only
+                and snapshot.best_bid is not None
+                and snapshot.best_ask is not None
+            ):
+                # Suppress less-urgent side if clamping against tight touch caused a cross.
                 if position >= 0:
                     bid_p, bid_q = None, 0
                 else:

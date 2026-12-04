@@ -225,7 +225,10 @@ def format_report(results: list[EpisodeMetrics], elapsed_s: float) -> str:
     lines: list[str] = []
     lines.append("=" * 112)
     lines.append("YUBI CHALLENGE - PROBLEM 3: ADVERSARIAL MARKET-MAKING EVALUATION")
-    lines.append(f"Scenarios: {len(results) // 2} fresh runtime-generated (TEST + STRESS) | Elapsed: {elapsed_s:.2f}s")
+    lines.append(
+        f"Scenarios: {len(results) // 2} fresh runtime-generated (TEST + STRESS) "
+        f"| Elapsed: {elapsed_s:.2f}s"
+    )
     lines.append("=" * 112)
     header = (
         f"{'Scenario':<26} {'Agent':<16} {'PnL':>9} {'Sharpe':>7} {'MaxInv':>6} "
@@ -268,12 +271,13 @@ def format_report(results: list[EpisodeMetrics], elapsed_s: float) -> str:
 
         lines.append(
             f"{label:<14} | Baseline -> Mean PnL: {b_pnl:8.1f} | Sharpe: {b_sh:5.2f} | "
-            f"MaxInv: {b_inv:2d} | Markout: {b_mo:6.3f} | AS Loss: {b_as:7.1f} | FillRate: {b_fr:5.3f}"
+            f"MaxInv: {b_inv:2d} | Markout: {b_mo:6.3f} | AS Loss: {b_as:7.1f} "
+            f"| FillRate: {b_fr:5.3f}"
         )
         lines.append(
             f"{'':<14} | Adv-MM   -> Mean PnL: {a_pnl:8.1f} | Sharpe: {a_sh:5.2f} | "
-            f"MaxInv: {a_inv:2d} | Markout: {a_mo:6.3f} | AS Loss: {a_as:7.1f} | FillRate: {a_fr:5.3f} "
-            f"| dPnL: {a_pnl - b_pnl:+8.1f}"
+            f"MaxInv: {a_inv:2d} | Markout: {a_mo:6.3f} | AS Loss: {a_as:7.1f} "
+            f"| FillRate: {a_fr:5.3f} | dPnL: {a_pnl - b_pnl:+8.1f}"
         )
     lines.append("=" * 112)
     return "\n".join(lines)

@@ -60,7 +60,9 @@ class IsolatedSession:
             position=state.position if state is not None else 0,
             cash=state.cash if state is not None else 0.0,
             equity=state.equity if state is not None else 0.0,
-            mark_price=state.mark_price if state is not None else float(self.config.initial_mid_ticks),
+            mark_price=(
+                state.mark_price if state is not None else float(self.config.initial_mid_ticks)
+            ),
             bid_price=quotes.bid_price if quotes is not None else None,
             bid_qty=quotes.bid_qty if quotes is not None else 0,
             ask_price=quotes.ask_price if quotes is not None else None,

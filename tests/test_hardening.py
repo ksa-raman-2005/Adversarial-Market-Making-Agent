@@ -103,7 +103,9 @@ def test_edge_cases_empty_one_sided_crossed_feed_and_cancels() -> None:
 def test_halt_and_resume_mid_episode() -> None:
     cfg = generate_scenario(Split.VAL, index=9, steps=120)
     adapter = LocalSimAdapter(cfg)
-    strat = NaiveBaselineMM(half_spread_ticks=2.0, quote_size=4, fallback_mid=float(cfg.initial_mid_ticks))
+    strat = NaiveBaselineMM(
+        half_spread_ticks=2.0, quote_size=4, fallback_mid=float(cfg.initial_mid_ticks)
+    )
     gate = RiskGate(RiskConfig(max_inventory=25, max_drawdown=5_000.0))
 
     state = adapter.reset()

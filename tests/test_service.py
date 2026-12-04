@@ -206,7 +206,10 @@ def test_two_session_isolation_kill_switch_does_not_bleed() -> None:
                     client.get(f"/sessions/{sid_b}/results"),
                 )
                 da, db = ra_res.json(), rb_res.json()
-                if da["summary"]["status"] == "completed" and db["summary"]["status"] == "completed":
+                if (
+                    da["summary"]["status"] == "completed"
+                    and db["summary"]["status"] == "completed"
+                ):
                     break
                 await asyncio.sleep(0.02)
 

@@ -59,7 +59,7 @@ class MarketSimulator:
         self._flow_rng = make_rng(derive_seed(config.seed, "flows"))
         self._bg_rng = make_rng(derive_seed(config.seed, "bg_lp"))
 
-        # Pre-generate latent fundamental trajectory so informed flow has genuine short-horizon signal.
+        # Pre-generate latent fundamental path so informed flow gets short-horizon signal.
         self._fundamental_path, self._regime_path = self._build_latent_paths()
         self.step_idx: int = 0
         self.halted: bool = False
@@ -72,7 +72,9 @@ class MarketSimulator:
         init_ctx = FlowContext(
             step=0,
             fundamental=float(config.initial_mid_ticks),
-            future_fundamental=float(self._fundamental_path[min(2, len(self._fundamental_path) - 1)]),
+            future_fundamental=float(
+                self._fundamental_path[min(2, len(self._fundamental_path) - 1)]
+            ),
             best_bid=None,
             best_ask=None,
             mid=float(config.initial_mid_ticks),

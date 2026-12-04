@@ -96,7 +96,7 @@ class AdversarialMM(BaseMarketMaker):
                 return self._inventory_unwind_quote(mid=mid, pos=obs.position, tox=tox)
             return QuoteProposal(None, 0.0, None, 0.0, reason="toxicity_cooldown")
 
-        # Avellaneda-Stoikov reservation price & optimal half-spread (using trade flow, not L2 spoof depth).
+        # Avellaneda-Stoikov reservation price & half-spread (trade flow, not L2 spoof depth).
         sigma2 = max(0.20, self._sigma2_ema)
         sigma = math.sqrt(sigma2)
         tau = self.cfg.horizon_tau
@@ -111,12 +111,12 @@ class AdversarialMM(BaseMarketMaker):
             min(self.cfg.max_half_spread_ticks, as_half_spread * tox_mult),
         )
 
-        # Bound inventory skew to < 70% of half-spread so a vol spike never inverts quotes across mid.
+        # Bound inventory skew to < 70% of half-spread to avoid inverting quotes on spikes.
         raw_inv_skew = obs.position * self.gamma * sigma2 * tau * 0.5
         max_skew = 0.70 * base_half
         inv_skew = max(-max_skew, min(max_skew, raw_inv_skew))
 
-        # Modest causal OFI drift adjustment (immune to resting spoofs because OFI uses executed trades).
+        # Modest causal OFI drift adjustment (immune to resting spoofs via executed trades).
         flow_shift = max(-2.0, min(2.0, 0.5 * self.cfg.ofi_skew_weight * tox.ofi_norm * sigma))
         reservation_price = mid - inv_skew + flow_shift
 
@@ -190,7 +190,7 @@ class AdversarialMM(BaseMarketMaker):
         g_lo, g_hi = self.cfg.gamma_bounds
         k_lo, k_hi = self.cfg.kappa_bounds
 
-        # When adverse markouts or toxicity climb, raise risk aversion and lower kappa (wider quotes).
+        # Raise risk aversion & lower kappa on adverse markouts; relax when flow is benign.
         # When flow is benign and fill rate is low, gently tighten within safe bounds.
         if tox.adverse_markout > 0.6 or tox.toxicity_score > 0.45:
             self.gamma = min(g_hi, self.gamma + 0.008 * (0.5 + tox.toxicity_score))

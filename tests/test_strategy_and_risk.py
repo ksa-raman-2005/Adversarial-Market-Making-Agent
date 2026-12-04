@@ -169,7 +169,9 @@ def test_risk_gate_drawdown_kill_switch_and_halt() -> None:
     gate.reset(initial_equity=0.0)
 
     # Peak rises to +50, then drops to -55 -> drawdown = 105 >= 100 -> kill switch latches.
-    _ = gate.filter(QuoteProposal(9990.0, 4.0, 10010.0, 4.0), position=0, equity=50.0, snapshot=_snap())
+    _ = gate.filter(
+        QuoteProposal(9990.0, 4.0, 10010.0, 4.0), position=0, equity=50.0, snapshot=_snap()
+    )
     assert not gate.kill_switch_active
     killed = gate.filter(
         QuoteProposal(9990.0, 4.0, 10010.0, 4.0), position=0, equity=-55.0, snapshot=_snap()

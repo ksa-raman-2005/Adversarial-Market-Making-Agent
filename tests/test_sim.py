@@ -44,7 +44,11 @@ def test_simulator_deterministic_replay_and_conservation() -> None:
         fill_sig: list[tuple[int, int, int]] = []
         for _t in range(cfg.steps):
             snap = sim.current_snapshot(depth=1)
-            mid = int(round(snap.mid_ticks)) if snap.mid_ticks is not None else cfg.initial_mid_ticks
+            mid = (
+                int(round(snap.mid_ticks))
+                if snap.mid_ticks is not None
+                else cfg.initial_mid_ticks
+            )
             actions = make_mm_quote_actions(
                 "mm", bid_price=mid - 2, bid_qty=2, ask_price=mid + 2, ask_qty=2
             )

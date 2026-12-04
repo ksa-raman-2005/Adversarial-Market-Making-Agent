@@ -17,25 +17,31 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <meta charset="utf-8" />
   <title>Yubi MM - Multi-User Adversarial Simulator</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px;
+           background: #0f172a; color: #e2e8f0; }
     h1 { margin-bottom: 8px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
     label { font-size: 13px; color: #94a3b8; }
-    input, select, button { padding: 6px 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
+    input, select, button { padding: 6px 10px; border-radius: 6px; border: 1px solid #334155;
+                            background: #1e293b; color: #f8fafc; }
     button { cursor: pointer; background: #2563eb; border-color: #2563eb; font-weight: 600; }
     button.stop { background: #dc2626; border-color: #dc2626; }
-    .grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr));
+            gap: 12px; margin-bottom: 16px; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px; }
     .card .k { font-size: 12px; color: #94a3b8; }
     .card .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
-    pre { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; max-height: 260px; overflow: auto; font-size: 12px; }
+    pre { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 12px;
+          max-height: 260px; overflow: auto; font-size: 12px; }
   </style>
 </head>
 <body>
   <h1>Adversarial Market-Making Simulator</h1>
   <div class="row">
-    <label>Split <select id="split"><option value="test">test</option><option value="stress">stress</option><option value="val">val</option></select></label>
-    <label>Agent <select id="agent"><option value="adversarial">adversarial</option><option value="baseline">baseline</option></select></label>
+    <label>Split <select id="split"><option value="test">test</option>
+      <option value="stress">stress</option><option value="val">val</option></select></label>
+    <label>Agent <select id="agent"><option value="adversarial">adversarial</option>
+      <option value="baseline">baseline</option></select></label>
     <label>Index <input id="idx" type="number" value="0" min="0" /></label>
     <label>Steps <input id="steps" type="number" value="300" min="20" max="2000" /></label>
     <label>Delay(ms) <input id="delay" type="number" value="10" min="0" max="100" /></label>
@@ -60,7 +66,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         steps: Number(document.getElementById('steps').value),
         step_delay_ms: Number(document.getElementById('delay').value),
       };
-      const res = await fetch('/sessions', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+      const res = await fetch('/sessions', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+      });
       const created = await res.json();
       sid = created.session_id;
       document.getElementById('st').textContent = sid + ' (created)';
@@ -70,11 +78,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         const d = JSON.parse(ev.data);
         document.getElementById('st').textContent = `${sid} (${d.status})`;
         document.getElementById('step').textContent = `${d.step}/${d.total_steps} ${d.regime}`;
-        document.getElementById('quote').textContent = `${d.quote?.bid_price ?? '-'}x${d.quote?.bid_qty ?? 0} / ${d.quote?.ask_price ?? '-'}x${d.quote?.ask_qty ?? 0}`;
-        document.getElementById('pnl').textContent = `pos=${d.position} eq=${Number(d.equity).toFixed(1)}`;
+        const bStr = `${d.quote?.bid_price ?? '-'}x${d.quote?.bid_qty ?? 0}`;
+        const aStr = `${d.quote?.ask_price ?? '-'}x${d.quote?.ask_qty ?? 0}`;
+        document.getElementById('quote').textContent = `${bStr} / ${aStr}`;
+        const eqStr = Number(d.equity).toFixed(1);
+        document.getElementById('pnl').textContent = `pos=${d.position} eq=${eqStr}`;
         if (d.fills && d.fills.length) {
           const log = document.getElementById('log');
-          log.textContent = `step ${d.step} fills: ` + JSON.stringify(d.fills) + "\\n" + log.textContent;
+          const entry = `step ${d.step} fills: ` + JSON.stringify(d.fills);
+          log.textContent = entry + "\\n" + log.textContent;
         }
       };
       await fetch(`/sessions/${sid}/start`, { method: 'POST' });
