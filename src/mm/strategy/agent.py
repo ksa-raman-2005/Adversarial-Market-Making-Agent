@@ -70,8 +70,8 @@ class AdversarialMM(BaseMarketMaker):
         mid = self._resolve_mid(obs)
         if self._last_mid is not None:
             dm = mid - self._last_mid
-            # Robust clipped innovation so single wide-spread flashes don't explode sigma^2.
-            dm_clipped = max(-15.0, min(15.0, dm))
+            # Huber-clipped squared innovation so isolated jumps don't blow up sigma^2.
+            dm_clipped = max(-6.0, min(6.0, dm))
             self._sigma2_ema = 0.90 * self._sigma2_ema + 0.10 * (dm_clipped * dm_clipped)
         self._last_mid = mid
 
@@ -98,11 +98,8 @@ class AdversarialMM(BaseMarketMaker):
 
         # Avellaneda-Stoikov reservation price & optimal half-spread (using trade flow, not L2 spoof depth).
         sigma2 = max(0.20, self._sigma2_ema)
+        sigma = math.sqrt(sigma2)
         tau = self.cfg.horizon_tau
-        inv_skew = obs.position * self.gamma * sigma2 * tau
-        # Modest causal OFI drift adjustment (immune to resting spoofs because OFI uses executed trades).
-        flow_shift = self.cfg.ofi_skew_weight * tox.ofi_norm * math.sqrt(sigma2)
-        reservation_price = mid - inv_skew + flow_shift
 
         as_half_spread = (
             0.5 * self.gamma * sigma2 * tau
@@ -113,6 +110,15 @@ class AdversarialMM(BaseMarketMaker):
             self.cfg.min_half_spread_ticks,
             min(self.cfg.max_half_spread_ticks, as_half_spread * tox_mult),
         )
+
+        # Bound inventory skew to < 70% of half-spread so a vol spike never inverts quotes across mid.
+        raw_inv_skew = obs.position * self.gamma * sigma2 * tau * 0.5
+        max_skew = 0.70 * base_half
+        inv_skew = max(-max_skew, min(max_skew, raw_inv_skew))
+
+        # Modest causal OFI drift adjustment (immune to resting spoofs because OFI uses executed trades).
+        flow_shift = max(-2.0, min(2.0, 0.5 * self.cfg.ofi_skew_weight * tox.ofi_norm * sigma))
+        reservation_price = mid - inv_skew + flow_shift
 
         # Asymmetric adverse-selection buffer against directional toxic sweep.
         bid_extra = max(0.0, -tox.ofi_norm) * 2.5 * tox.toxicity_score
@@ -157,19 +163,19 @@ class AdversarialMM(BaseMarketMaker):
         self, mid: float, pos: int, tox: ToxicityMetrics
     ) -> QuoteProposal:
         sigma = self.current_sigma
-        offset = max(self.cfg.min_half_spread_ticks, 1.2 * sigma + 1.5 * tox.adverse_markout)
+        offset = max(self.cfg.min_half_spread_ticks, 1.5 * sigma + 1.5 * tox.adverse_markout)
         qty = float(max(self.cfg.min_quote_size, min(self.cfg.base_quote_size, abs(pos) // 2)))
         if pos > 0:
             return QuoteProposal(
                 bid_price=None,
                 bid_qty=0.0,
-                ask_price=mid + max(1.0, offset * 0.6),
+                ask_price=mid + offset,
                 ask_qty=qty,
                 post_only=True,
                 reason="cooldown_unwind_long",
             )
         return QuoteProposal(
-            bid_price=mid - max(1.0, offset * 0.6),
+            bid_price=mid - offset,
             bid_qty=qty,
             ask_price=None,
             ask_qty=0.0,
