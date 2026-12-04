@@ -42,7 +42,7 @@ def test_simulator_deterministic_replay_and_conservation() -> None:
         sim = MarketSimulator(cfg)
         marks: list[float] = []
         fill_sig: list[tuple[int, int, int]] = []
-        for t in range(cfg.steps):
+        for _t in range(cfg.steps):
             snap = sim.current_snapshot(depth=1)
             mid = int(round(snap.mid_ticks)) if snap.mid_ticks is not None else cfg.initial_mid_ticks
             actions = make_mm_quote_actions(

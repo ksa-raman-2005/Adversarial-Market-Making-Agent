@@ -114,7 +114,7 @@ def test_50_concurrent_sessions_isolated_and_deterministic(num_sessions: int) ->
                 checks = await asyncio.gather(
                     *[client.get(f"/sessions/{sid}/results") for sid in pending]
                 )
-                for sid, resp in zip(pending, checks):
+                for sid, resp in zip(pending, checks, strict=True):
                     data = resp.json()
                     if data["summary"]["status"] == "completed":
                         results[sid] = data

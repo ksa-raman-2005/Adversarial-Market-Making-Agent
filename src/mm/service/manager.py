@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -126,10 +127,8 @@ class SessionManager:
         """Cancel background sweeper and all active session tasks."""
         if self._sweeper_task is not None and not self._sweeper_task.done():
             self._sweeper_task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._sweeper_task
-            except asyncio.CancelledError:
-                pass
         for session in list(self._sessions.values()):
             await self.stop_session(session.session_id)
         self._sessions.clear()
@@ -229,10 +228,8 @@ class SessionManager:
         session = self.get_session(session_id)
         session.stop_requested = True
         if session.task is not None and not session.task.done():
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await session.task
-            except asyncio.CancelledError:
-                pass
         if session.status == "running":
             session.status = "stopped"
         return session
@@ -365,14 +362,10 @@ class SessionManager:
     def _publish_frame(session: IsolatedSession, frame: dict[str, Any]) -> None:
         for q in list(session.subscribers):
             if q.full():
-                try:
+                with contextlib.suppress(asyncio.QueueEmpty):
                     q.get_nowait()
-                except asyncio.QueueEmpty:
-                    pass
-            try:
+            with contextlib.suppress(asyncio.QueueFull):
                 q.put_nowait(frame)
-            except asyncio.QueueFull:
-                pass
 
     async def _sweep_loop(self, interval_s: float) -> None:
         while True:

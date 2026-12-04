@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
@@ -181,7 +181,7 @@ def create_app(
                     await websocket.send_json(frame)
                     if frame.get("final"):
                         break
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     if session.status in ("completed", "stopped", "failed") and queue.empty():
                         break
         except WebSocketDisconnect:
