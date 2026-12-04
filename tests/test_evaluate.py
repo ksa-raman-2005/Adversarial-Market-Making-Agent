@@ -13,6 +13,10 @@ def test_eval_scenarios_use_only_test_and_stress_splits() -> None:
     assert splits.count(Split.STRESS) == 4
     assert len({s.seed for s in scenarios}) == 8
 
+    shifted = build_eval_scenarios(steps=100, seed_offset=100)
+    assert {s.seed for s in shifted}.isdisjoint({s.seed for s in scenarios})
+    assert all(s.split in (Split.TEST, Split.STRESS) for s in shifted)
+
 
 def test_run_evaluation_deterministic_and_invariant_clean() -> None:
     res_a, elapsed = run_evaluation(steps=150)

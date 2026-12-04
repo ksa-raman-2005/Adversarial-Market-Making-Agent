@@ -6,7 +6,9 @@ behind RiskGate and LocalSimAdapter, and prints per-scenario and aggregate metri
 """
 from __future__ import annotations
 
+import argparse
 import math
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -159,22 +161,31 @@ def _evaluate_agent_on_scenario(
     )
 
 
-def build_eval_scenarios(steps: int = 800) -> list[ScenarioConfig]:
+def build_eval_scenarios(steps: int = 800, seed_offset: int = 0) -> list[ScenarioConfig]:
     """Generate fresh out-of-sample (TEST) and adversarial (STRESS) scenarios at runtime."""
+    if seed_offset < 0:
+        raise ValueError("seed_offset must be >= 0")
     scenarios: list[ScenarioConfig] = []
     for idx in range(4):
-        scenarios.append(generate_scenario(Split.TEST, index=idx, steps=steps))
+        scenarios.append(generate_scenario(Split.TEST, index=idx + seed_offset, steps=steps))
     for idx, profile in enumerate(("toxic_storm", "high_vol_flash", "spoof_heavy", "high_latency")):
         scenarios.append(
-            generate_scenario(Split.STRESS, index=idx, steps=steps, stress_profile=profile)
+            generate_scenario(
+                Split.STRESS,
+                index=idx + seed_offset,
+                steps=steps,
+                stress_profile=profile,
+            )
         )
     return scenarios
 
 
-def run_evaluation(steps: int = 800) -> tuple[list[EpisodeMetrics], float]:
+def run_evaluation(
+    steps: int = 800, seed_offset: int = 0
+) -> tuple[list[EpisodeMetrics], float]:
     """Run full Baseline vs AdversarialMM evaluation across TEST and STRESS splits."""
     t0 = time.perf_counter()
-    scenarios = build_eval_scenarios(steps=steps)
+    scenarios = build_eval_scenarios(steps=steps, seed_offset=seed_offset)
     risk_cfg = RiskConfig(max_inventory=25, max_drawdown=3_000.0, max_quote_size=10)
     strat_cfg = StrategyConfig(max_inventory=risk_cfg.max_inventory)
 
@@ -183,7 +194,11 @@ def run_evaluation(steps: int = 800) -> tuple[list[EpisodeMetrics], float]:
         base_res = _evaluate_agent_on_scenario(
             cfg=cfg,
             agent_name="NaiveBaselineMM",
-            strategy=NaiveBaselineMM(half_spread_ticks=2.0, quote_size=4, fallback_mid=float(cfg.initial_mid_ticks)),
+            strategy=NaiveBaselineMM(
+                half_spread_ticks=2.0,
+                quote_size=4,
+                fallback_mid=float(cfg.initial_mid_ticks),
+            ),
             risk_cfg=risk_cfg,
         )
         adv_res = _evaluate_agent_on_scenario(
@@ -264,8 +279,26 @@ def format_report(results: list[EpisodeMetrics], elapsed_s: float) -> str:
     return "\n".join(lines)
 
 
-def main() -> int:
-    results, elapsed_s = run_evaluation(steps=800)
+def main(argv: list[str] | None = None) -> int:
+    default_offset = int(os.environ.get("MM_EVAL_SEED_OFFSET", "0"))
+    default_steps = int(os.environ.get("MM_EVAL_STEPS", "800"))
+
+    parser = argparse.ArgumentParser(description="Run out-of-sample and stress MM evaluation.")
+    parser.add_argument(
+        "--seed-offset",
+        type=int,
+        default=default_offset,
+        help="Non-negative index offset within TEST/STRESS disjoint seed ranges.",
+    )
+    parser.add_argument(
+        "--steps",
+        type=int,
+        default=default_steps,
+        help="Simulation steps per scenario.",
+    )
+    args = parser.parse_args(argv if argv is not None else [])
+
+    results, elapsed_s = run_evaluation(steps=args.steps, seed_offset=args.seed_offset)
     print(format_report(results, elapsed_s))
     if not all(r.invariant_ok for r in results):
         print("ERROR: Risk/ledger invariant violated during evaluation!", file=sys.stderr)
@@ -274,4 +307,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
