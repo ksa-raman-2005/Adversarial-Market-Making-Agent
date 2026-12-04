@@ -4,7 +4,7 @@
 **Candidate Name:** C.K.S.A. Hemanth Raman  
 **Institution & Roll Identifier:** VIT-AP University | 23BCE9707  
 **GitHub Repository Link:** https://github.com/ksa-raman-2005/Adversarial-Market-Making-Agent  
-**Target Commit Hash:** `<see final pushed HEAD SHA on main>`
+**Target Commit Hash:** 4f636f052ee079ab80996a459dee827445f849d6
 
 ---
 
