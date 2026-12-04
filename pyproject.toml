@@ -1,0 +1,35 @@
+[project]
+name = "yubi-mm"
+version = "0.1.0"
+description = "Adversarial market-making agent (Problem 3) with multi-user simulation service"
+requires-python = "==3.12.*"
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn==0.34.0",
+  "pydantic==2.10.4",
+  "numpy==2.2.1",
+  "websockets==14.1",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==8.3.4",
+  "hypothesis==6.123.2",
+  "httpx==0.28.1",
+  "ruff==0.8.4",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mm"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
