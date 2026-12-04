@@ -26,12 +26,20 @@ class NaiveBaselineMM(BaseMarketMaker):
             return QuoteProposal(None, 0.0, None, 0.0, reason="halted")
 
         snap = obs.snapshot
-        if snap.mid_ticks is not None:
-            mid = snap.mid_ticks
-        elif snap.best_bid is not None:
-            mid = float(snap.best_bid) + self.half_spread_ticks
-        elif snap.best_ask is not None:
-            mid = float(snap.best_ask) - self.half_spread_ticks
+        bb, ba = snap.best_bid, snap.best_ask
+        invalid_feed = (
+            (bb is not None and bb <= 0)
+            or (ba is not None and ba <= 0)
+            or (bb is not None and ba is not None and bb >= ba)
+        )
+        if invalid_feed:
+            mid = self._last_mid
+        elif bb is not None and ba is not None:
+            mid = 0.5 * (bb + ba)
+        elif bb is not None:
+            mid = float(bb) + self.half_spread_ticks
+        elif ba is not None:
+            mid = float(ba) - self.half_spread_ticks
         else:
             mid = self._last_mid
 

@@ -140,3 +140,81 @@ def test_50_concurrent_sessions_isolated_and_deterministic(num_sessions: int) ->
                 assert a["adverse_selection_loss"] == b["adverse_selection_loss"]
 
     asyncio.run(run_load())
+
+
+def test_two_session_isolation_kill_switch_does_not_bleed() -> None:
+    """Session A triggering drawdown kill-switch must not affect Session B."""
+
+    async def scenario() -> None:
+        # Standalone reference run for Session B.
+        app_ref = create_app(max_concurrent_runs=4, session_ttl_s=60.0)
+        transport_ref = httpx.ASGITransport(app=app_ref)
+        async with httpx.AsyncClient(transport=transport_ref, base_url="http://test") as client:
+            r_ref = await client.post(
+                "/sessions",
+                json={
+                    "split": "stress",
+                    "scenario_index": 0,
+                    "steps": 160,
+                    "agent_type": "adversarial",
+                    "max_drawdown": 5_000.0,
+                },
+            )
+            sid_ref = r_ref.json()["session_id"]
+            await client.post(f"/sessions/{sid_ref}/start")
+            while True:
+                res_ref = (await client.get(f"/sessions/{sid_ref}/results")).json()
+                if res_ref["summary"]["status"] == "completed":
+                    break
+                await asyncio.sleep(0.02)
+
+        # Run Session A (tiny drawdown=5.0 -> trips kill-switch) concurrently with Session B.
+        app = create_app(max_concurrent_runs=4, session_ttl_s=60.0)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            ra, rb = await asyncio.gather(
+                client.post(
+                    "/sessions",
+                    json={
+                        "split": "stress",
+                        "scenario_index": 0,
+                        "steps": 160,
+                        "agent_type": "adversarial",
+                        "max_drawdown": 5.0,
+                    },
+                ),
+                client.post(
+                    "/sessions",
+                    json={
+                        "split": "stress",
+                        "scenario_index": 0,
+                        "steps": 160,
+                        "agent_type": "adversarial",
+                        "max_drawdown": 5_000.0,
+                    },
+                ),
+            )
+            sid_a = ra.json()["session_id"]
+            sid_b = rb.json()["session_id"]
+            await asyncio.gather(
+                client.post(f"/sessions/{sid_a}/start"),
+                client.post(f"/sessions/{sid_b}/start"),
+            )
+            while True:
+                ra_res, rb_res = await asyncio.gather(
+                    client.get(f"/sessions/{sid_a}/results"),
+                    client.get(f"/sessions/{sid_b}/results"),
+                )
+                da, db = ra_res.json(), rb_res.json()
+                if da["summary"]["status"] == "completed" and db["summary"]["status"] == "completed":
+                    break
+                await asyncio.sleep(0.02)
+
+        assert da["quoted_lots"] < db["quoted_lots"]
+        assert da["summary"]["bid_price"] is None and da["summary"]["ask_price"] is None
+        assert db["pnl"] == res_ref["pnl"]
+        assert db["sharpe"] == res_ref["sharpe"]
+        assert db["filled_lots"] == res_ref["filled_lots"]
+        assert db["quoted_lots"] == res_ref["quoted_lots"]
+
+    asyncio.run(scenario())

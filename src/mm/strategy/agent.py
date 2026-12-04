@@ -205,12 +205,19 @@ class AdversarialMM(BaseMarketMaker):
 
     def _resolve_mid(self, obs: MarketObservation) -> float:
         snap = obs.snapshot
-        if snap.mid_ticks is not None:
-            return snap.mid_ticks
-        if snap.best_bid is not None:
-            return float(snap.best_bid) + self.cfg.min_half_spread_ticks
-        if snap.best_ask is not None:
-            return float(snap.best_ask) - self.cfg.min_half_spread_ticks
+        bb, ba = snap.best_bid, snap.best_ask
+        invalid_feed = (
+            (bb is not None and bb <= 0)
+            or (ba is not None and ba <= 0)
+            or (bb is not None and ba is not None and bb >= ba)
+        )
+        if not invalid_feed:
+            if bb is not None and ba is not None:
+                return 0.5 * (bb + ba)
+            if bb is not None:
+                return float(bb) + self.cfg.min_half_spread_ticks
+            if ba is not None:
+                return float(ba) - self.cfg.min_half_spread_ticks
         if self._last_mid is not None:
             return self._last_mid
         return self.cfg.fallback_mid

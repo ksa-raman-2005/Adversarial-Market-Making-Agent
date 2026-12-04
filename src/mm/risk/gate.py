@@ -102,6 +102,26 @@ class RiskGate:
                 kill_switch_active=True,
             )
 
+        invalid_bid = snapshot.best_bid is not None and snapshot.best_bid <= 0
+        invalid_ask = snapshot.best_ask is not None and snapshot.best_ask <= 0
+        crossed_feed = (
+            snapshot.best_bid is not None
+            and snapshot.best_ask is not None
+            and snapshot.best_bid >= snapshot.best_ask
+        )
+        if invalid_bid or invalid_ask or crossed_feed:
+            reasons.append("invalid_or_crossed_feed")
+            return ApprovedQuotes(
+                bid_price=None,
+                bid_qty=0,
+                ask_price=None,
+                ask_qty=0,
+                post_only=proposal.post_only,
+                cancel_all=True,
+                clipped_reasons=tuple(reasons),
+                kill_switch_active=False,
+            )
+
         # 1. Tick and lot rounding.
         bid_p = self._round_bid_price(proposal.bid_price)
         ask_p = self._round_ask_price(proposal.ask_price)
